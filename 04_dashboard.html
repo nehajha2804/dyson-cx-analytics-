@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Product Analytics Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=Instrument+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:       #fafaf8;
+  --surface:  #ffffff;
+  --surface2: #f4f3ef;
+  --border:   #e8e5df;
+  --border2:  #d4d0c8;
+  --text:     #1a1916;
+  --muted:    #7a7870;
+  --accent:   #c8102e;   /* Dyson red */
+  --accent2:  #1a1916;
+  --gold:     #b8960c;
+  --green:    #1d7a47;
+  --amber:    #c87830;
+  --blue:     #1a4580;
+  --radius:   8px;
+  --shadow:   0 1px 3px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.04);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: 'Instrument Sans', sans-serif; font-size: 13px; }
+
+/* ── Layout ─────────────────────────────────── */
+.app   { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+.shell { display: flex; flex: 1; overflow: hidden; }
+
+/* ── Topbar ─────────────────────────────────── */
+.topbar {
+  background: var(--accent);
+  padding: 0 24px;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-shrink: 0;
+}
+.topbar-logo {
+  font-family: 'Syne', sans-serif;
+  font-weight: 800;
+  font-size: 18px;
+  color: #fff;
+  letter-spacing: -0.5px;
+}
+.topbar-divider { width: 1px; height: 20px; background: rgba(255,255,255,.3); }
+.topbar-sub     { color: rgba(255,255,255,.75); font-size: 12px; letter-spacing: 0.3px; }
+.topbar-right   { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.topbar-pill    { background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.25); color: #fff; padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+.topbar-pill.live::before { content:'● '; color: #6bde9f; }
+
+/* ── Sidebar ─────────────────────────────────── */
+.sidebar {
+  width: 210px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: 20px 0;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+.sidebar-section { padding: 0 16px; margin-bottom: 20px; }
+.sidebar-label   { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 1.2px; text-transform: uppercase; margin-bottom: 6px; padding: 0 4px; }
+.nav-item {
+  display: flex; align-items: center; gap: 9px;
+  padding: 8px 10px; border-radius: 6px;
+  cursor: pointer; color: var(--muted);
+  transition: all .15s; font-size: 12.5px;
+  font-weight: 400; margin-bottom: 2px;
+}
+.nav-item:hover  { background: var(--surface2); color: var(--text); }
+.nav-item.active { background: #fdf0f2; color: var(--accent); font-weight: 500; }
+.nav-icon { font-size: 14px; width: 18px; text-align: center; }
+
+.sidebar-filter { padding: 0 16px; }
+.filter-label { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+.filter-select {
+  width: 100%; background: var(--surface2);
+  border: 1px solid var(--border); color: var(--text);
+  padding: 6px 10px; border-radius: 6px;
+  font-size: 12px; font-family: 'Instrument Sans', sans-serif;
+  cursor: pointer; margin-bottom: 10px; appearance: none;
+}
+.filter-select:focus { outline: none; border-color: var(--accent); }
+
+/* ── Main canvas ─────────────────────────────── */
+.main { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+
+/* ── KPI strip ────────────────────────────────── */
+.kpi-strip { display: grid; grid-template-columns: repeat(5,1fr); gap: 10px; }
+.kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px 18px;
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+.kpi::before {
+  content: '';
+  position: absolute;
+  left: 0; top: 0; bottom: 0;
+  width: 3px;
+  background: var(--kpi-stripe, var(--accent));
+}
+.kpi-label  { font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; font-weight: 600; }
+.kpi-value  { font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 700; color: var(--text); line-height: 1; }
+.kpi-sub    { font-size: 11px; color: var(--muted); margin-top: 5px; }
+.kpi-delta  { font-size: 11.5px; font-weight: 600; margin-top: 4px; }
+.delta-up   { color: var(--green); }
+.delta-dn   { color: var(--accent); }
+
+/* ── Rows ─────────────────────────────────────── */
+.row-2   { display: grid; grid-template-columns: 1fr 1fr;       gap: 12px; }
+.row-3   { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 12px; }
+.row-bot { display: grid; grid-template-columns: 1fr 1.2fr;     gap: 12px; }
+
+/* ── Card ─────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px;
+  box-shadow: var(--shadow);
+}
+.card-hd {
+  display: flex; align-items: baseline; justify-content: space-between;
+  margin-bottom: 14px;
+}
+.card-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 600; color: var(--text); }
+.card-badge { font-size: 10px; color: var(--muted); background: var(--surface2); padding: 2px 8px; border-radius: 20px; border: 1px solid var(--border); }
+
+/* ── Chart primitives ─────────────────────────── */
+.bar-list { display: flex; flex-direction: column; gap: 9px; }
+.bar-row  { display: flex; flex-direction: column; gap: 3px; }
+.bar-meta { display: flex; justify-content: space-between; }
+.bar-name { font-size: 12px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70%; }
+.bar-val  { font-size: 12px; color: var(--muted); font-weight: 600; }
+.bar-track { background: var(--surface2); border-radius: 3px; height: 7px; overflow: hidden; }
+.bar-fill  { height: 100%; border-radius: 3px; transition: width .7s cubic-bezier(.4,0,.2,1); }
+
+/* ── Donut ────────────────────────────────────── */
+.donut-wrap { display: flex; align-items: center; gap: 20px; justify-content: center; }
+.legend     { display: flex; flex-direction: column; gap: 10px; }
+.legend-row { display: flex; align-items: center; gap: 8px; }
+.legend-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.legend-label { font-size: 12px; color: var(--text); }
+.legend-count { font-size: 11px; color: var(--muted); margin-left: auto; }
+
+/* ── Heatmap table ────────────────────────────── */
+.htable { width: 100%; border-collapse: collapse; }
+.htable th { font-size: 10px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; text-align: left; padding: 6px 10px; border-bottom: 2px solid var(--border); }
+.htable td { padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+.htable tr:last-child td { border-bottom: none; }
+.htable tr:hover td { background: var(--surface2); cursor: pointer; }
+.htable .num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 500; }
+
+/* ── NPS gauge ────────────────────────────────── */
+.gauge-wrap { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.gauge-num  { font-family: 'Syne', sans-serif; font-size: 48px; font-weight: 800; color: var(--text); line-height: 1; }
+.gauge-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+
+/* ── Pill badges ──────────────────────────────── */
+.pill { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+.pill-red    { background: #fdf0f2; color: var(--accent); }
+.pill-green  { background: #edf7f0; color: var(--green); }
+.pill-amber  { background: #fef5e7; color: var(--amber); }
+.pill-blue   { background: #eef2fa; color: var(--blue); }
+
+/* ── Sparkline ────────────────────────────────── */
+canvas { display: block; }
+
+/* ── Scrollbar ────────────────────────────────── */
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 3px; }
+
+/* ── Section header ───────────────────────────── */
+.section-hd { display: flex; align-items: center; gap: 10px; }
+.section-line { flex: 1; height: 1px; background: var(--border); }
+.section-text { font-size: 10px; font-weight: 600; color: var(--muted); letter-spacing: 1.2px; text-transform: uppercase; white-space: nowrap; }
+
+/* Animation */
+@keyframes fadeUp { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+.card, .kpi { animation: fadeUp .4s ease both; }
+.kpi:nth-child(1){animation-delay:.05s} .kpi:nth-child(2){animation-delay:.1s}
+.kpi:nth-child(3){animation-delay:.15s} .kpi:nth-child(4){animation-delay:.2s}
+.kpi:nth-child(5){animation-delay:.25s}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- Topbar -->
+<div class="topbar">
+  <div class="topbar-logo">HAIR PRODUCT</div>
+  <div class="topbar-divider"></div>
+  <div class="topbar-sub">Customer Experience Analytics &nbsp;·&nbsp; NPS &amp; Feedback Intelligence</div>
+  <div class="topbar-right">
+    <div class="topbar-pill">SQL · PostgreSQL</div>
+    <div class="topbar-pill">Power BI</div>
+    <div class="topbar-pill live">Live Data</div>
+  </div>
+</div>
+
+<div class="shell">
+<!-- Sidebar -->
+<div class="sidebar">
+  <div class="sidebar-section">
+    <div class="sidebar-label">Views</div>
+    <div class="nav-item active"><span class="nav-icon">◈</span>NPS Overview</div>
+    <div class="nav-item"><span class="nav-icon">◉</span>Product Analysis</div>
+    <div class="nav-item"><span class="nav-icon">◎</span>Market Heatmap</div>
+    <div class="nav-item"><span class="nav-icon">△</span>Trend Analysis</div>
+    <div class="nav-item"><span class="nav-icon">⬡</span>Detractor Drilldown</div>
+    <div class="nav-item"><span class="nav-icon">◷</span>Cohort Explorer</div>
+  </div>
+
+  <div class="sidebar-filter">
+    <div class="filter-label">Time Period</div>
+    <select class="filter-select" id="periodFilter" onchange="applyFilters()">
+      <option value="all">All Time (2022–2024)</option>
+      <option value="2024">2024 YTD</option>
+      <option value="2023">FY 2023</option>
+      <option value="2022">FY 2022</option>
+    </select>
+
+    <div class="filter-label">Market</div>
+    <select class="filter-select" id="marketFilter" onchange="applyFilters()">
+      <option value="all">All Markets</option>
+    </select>
+
+    <div class="filter-label">Category</div>
+    <select class="filter-select" id="catFilter" onchange="applyFilters()">
+      <option value="all">All Categories</option>
+      <option>Vacuum</option>
+      <option>Hair Care</option>
+      <option>Air Treatment</option>
+      <option>Lighting</option>
+    </select>
+
+    <div class="filter-label">Channel</div>
+    <select class="filter-select" id="chanFilter" onchange="applyFilters()">
+      <option value="all">All Channels</option>
+    </select>
+  </div>
+</div>
+
+<!-- Main canvas -->
+<div class="main" id="main">
+  <!-- rendered by JS -->
+</div>
+</div>
+</div>
+
+<script>
+// ── Data generation (mirrors Python generator) ──────────────
+const MARKETS = ["United Kingdom","United States","Germany","Japan","Australia","France","Singapore","Canada"];
+const MKT_W   = [0.28,0.25,0.12,0.10,0.08,0.07,0.05,0.05];
+const REGION  = {"United Kingdom":"EMEA","United States":"Americas","Germany":"EMEA","Japan":"APAC","Australia":"APAC","France":"EMEA","Singapore":"APAC","Canada":"Americas"};
+const CHANNELS= ["dyson.com","Amazon","John Lewis","Currys","Harvey Norman","Best Buy"];
+const CH_W    = [0.35,0.25,0.15,0.10,0.08,0.07];
+const PRODUCTS= [
+  {code:"V15-DET",  name:"V15 Detect",        cat:"Vacuum",       base:7.8, price:649},
+  {code:"V12-SLIM", name:"V12 Detect Slim",   cat:"Vacuum",       base:7.4, price:499},
+  {code:"V8-ORIG",  name:"V8 Origin",         cat:"Vacuum",       base:6.9, price:299},
+  {code:"GEN5-DET", name:"Gen5 Detect",       cat:"Vacuum",       base:8.2, price:749},
+  {code:"HD15-DRY", name:"Supersonic HD15",   cat:"Hair Care",    base:8.5, price:449},
+  {code:"AH-WRAP",  name:"Airwrap Styler",    cat:"Hair Care",    base:8.6, price:479},
+  {code:"CY-CORS",  name:"Corrale",           cat:"Hair Care",    base:7.3, price:399},
+  {code:"TP09-PUR", name:"Purifier Cool",     cat:"Air Treatment",base:7.6, price:549},
+  {code:"AM09-FH",  name:"Hot+Cool Fan",      cat:"Air Treatment",base:7.1, price:399},
+  {code:"HP09-PUR", name:"Purifier Hot+Cool", cat:"Air Treatment",base:7.5, price:599},
+  {code:"ST-FLOW",  name:"Solarcycle Morph",  cat:"Lighting",     base:7.2, price:649},
+  {code:"360-VIS",  name:"360 Vis Nav",       cat:"Vacuum",       base:7.0, price:799},
+];
+const P_W=[0.18,0.12,0.10,0.08,0.14,0.13,0.06,0.06,0.04,0.02,0.02,0.05];
+const SEGS=["New","Returning","Loyal","Lapsed"];
+const SEG_W=[0.30,0.35,0.25,0.10];
+
+let rngState=42;
+function mulberry32(){rngState^=rngState<<13;rngState^=rngState>>17;rngState^=rngState<<5;return((rngState>>>0)/4294967296);}
+function rChoice(arr,w){let r=mulberry32(),s=0;for(let i=0;i<arr.length;i++){s+=w[i];if(r<s)return arr[i];}return arr[arr.length-1];}
+function rGauss(m,sd){let u=mulberry32()||1e-9,v=mulberry32()||1e-9;return m+sd*Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v);}
+function rInt(a,b){return Math.floor(mulberry32()*(b-a+1))+a;}
+function clamp(v,a,b){return Math.min(b,Math.max(a,v));}
+
+function genNPS(base,ch,mkt,mo){
+  let s=rGauss(base,1.5);
+  if(ch==="dyson.com")s+=0.3;
+  if(mo===7||mo===8)s-=0.4;
+  if(mkt==="Japan"||mkt==="Germany")s-=0.5;
+  return clamp(Math.round(s),0,10);
+}
+function likert(nps,offset=0){return clamp(Math.round(rGauss(2.5+(nps/10)*2.5+offset,0.6)),1,5);}
+function npsClass(s){return s>=9?"Promoter":s>=7?"Passive":"Detractor";}
+function randDate(){
+  const s=new Date(2022,0,1),e=new Date(2024,5,30);
+  return new Date(s.getTime()+mulberry32()*(e-s));
+}
+
+function generate(n=1200){
+  const rows=[];
+  for(let i=0;i<n;i++){
+    const mkt=rChoice(MARKETS,MKT_W);
+    const ch=rChoice(CHANNELS,CH_W);
+    const prod=rChoice(PRODUCTS,P_W);
+    const seg=rChoice(SEGS,SEG_W);
+    const dt=randDate();
+    const nps=genNPS(prod.base,ch,mkt,dt.getMonth()+1);
+    const cls=npsClass(nps);
+    const fu=cls==="Detractor"&&mulberry32()<0.70;
+    rows.push({
+      id:i+1, market:mkt, region:REGION[mkt], channel:ch,
+      product:prod.name, code:prod.code, category:prod.cat, price:prod.price,
+      segment:seg, date:dt, year:dt.getFullYear(),
+      month:dt.getFullYear()+"-"+String(dt.getMonth()+1).padStart(2,"0"),
+      nps, cls, sentiment:cls==="Promoter"?"positive":cls==="Detractor"?"negative":"neutral",
+      q_quality:likert(nps), q_value:likert(nps,-0.5), q_design:likert(nps,0.2),
+      q_ease:likert(nps), q_support:likert(nps,cls==="Detractor"?-1:0),
+      follow_up:fu, resolved:fu&&mulberry32()<0.68,
+    });
+  }
+  return rows;
+}
+
+const ALL_DATA = generate(1200);
+
+// Populate filters
+const markets=[...new Set(ALL_DATA.map(r=>r.market))].sort();
+const channels=[...new Set(ALL_DATA.map(r=>r.channel))].sort();
+const mSel=document.getElementById('marketFilter');
+const cSel=document.getElementById('chanFilter');
+markets.forEach(m=>{const o=document.createElement('option');o.value=o.textContent=m;mSel.appendChild(o);});
+channels.forEach(c=>{const o=document.createElement('option');o.value=o.textContent=c;cSel.appendChild(o);});
+
+let filtered=[...ALL_DATA];
+
+function applyFilters(){
+  const p=document.getElementById('periodFilter').value;
+  const m=document.getElementById('marketFilter').value;
+  const c=document.getElementById('catFilter').value;
+  const ch=document.getElementById('chanFilter').value;
+  filtered=ALL_DATA.filter(r=>{
+    if(p!=="all"&&r.year!=p)return false;
+    if(m!=="all"&&r.market!==m)return false;
+    if(c!=="all"&&r.category!==c)return false;
+    if(ch!=="all"&&r.channel!==ch)return false;
+    return true;
+  });
+  render();
+}
+
+// ── Analytics ────────────────────────────────────────────────
+function calcNPS(d){
+  const n=d.length,pr=d.filter(r=>r.cls==="Promoter").length,dt=d.filter(r=>r.cls==="Detractor").length;
+  return n?Math.round(100*(pr-dt)/n):0;
+}
+function pct(d,fn){const n=d.length;return n?Math.round(100*d.filter(fn).length/n):0;}
+function avg(d,fn){const n=d.length;return n?(d.reduce((a,r)=>a+fn(r),0)/n).toFixed(1):0;}
+
+function productStats(d){
+  const map={};
+  d.forEach(r=>{
+    if(!map[r.product])map[r.product]={name:r.product,cat:r.category,price:r.price,rows:[],pr:0,de:0};
+    map[r.product].rows.push(r);
+    if(r.cls==="Promoter")map[r.product].pr++;
+    if(r.cls==="Detractor")map[r.product].de++;
+  });
+  return Object.values(map).map(p=>({
+    ...p,n:p.rows.length,
+    nps:Math.round(100*(p.pr-p.de)/p.rows.length),
+    avgQ:+(p.rows.reduce((a,r)=>a+r.q_quality,0)/p.rows.length).toFixed(1),
+  })).sort((a,b)=>b.nps-a.nps);
+}
+
+function marketStats(d){
+  const map={};
+  d.forEach(r=>{
+    if(!map[r.market])map[r.market]={market:r.market,region:r.region,rows:[],pr:0,de:0};
+    map[r.market].rows.push(r);
+    if(r.cls==="Promoter")map[r.market].pr++;
+    if(r.cls==="Detractor")map[r.market].de++;
+  });
+  return Object.values(map).map(m=>({
+    ...m,n:m.rows.length,
+    nps:Math.round(100*(m.pr-m.de)/m.rows.length),
+  })).sort((a,b)=>b.nps-a.nps);
+}
+
+function monthlyNPS(d){
+  const map={};
+  d.forEach(r=>{
+    if(!map[r.month])map[r.month]={month:r.month,rows:[],pr:0,de:0};
+    map[r.month].rows.push(r);
+    if(r.cls==="Promoter")map[r.month].pr++;
+    if(r.cls==="Detractor")map[r.month].de++;
+  });
+  return Object.entries(map).sort(([a],[b])=>a.localeCompare(b)).map(([,v])=>({
+    month:v.month,n:v.rows.length,
+    nps:Math.round(100*(v.pr-v.de)/v.rows.length),
+  }));
+}
+
+function npsColor(n){return n>=50?"var(--green)":n>=20?"var(--blue)":n>=0?"var(--amber)":"var(--accent)";}
+function npsLabel(n){return n>=50?"Excellent":n>=20?"Healthy":n>=0?"At Risk":"Critical";}
+function pillClass(n){return n>=50?"pill-green":n>=20?"pill-blue":n>=0?"pill-amber":"pill-red";}
+
+// ── Render ───────────────────────────────────────────────────
+function render(){
+  const d=filtered, n=d.length;
+  if(!n){document.getElementById('main').innerHTML='<div style="padding:40px;color:var(--muted);text-align:center">No data matches selected filters.</div>';return;}
+
+  const npsScore=calcNPS(d);
+  const prPct=pct(d,r=>r.cls==="Promoter");
+  const dePct=pct(d,r=>r.cls==="Detractor");
+  const paPct=100-prPct-dePct;
+  const resPct=pct(d.filter(r=>r.follow_up),r=>r.resolved);
+  const avgSupport=avg(d,r=>r.q_support);
+
+  const prods=productStats(d);
+  const mkts=marketStats(d);
+  const months=monthlyNPS(d);
+
+  // Category NPS
+  const catMap={};
+  d.forEach(r=>{if(!catMap[r.category])catMap[r.category]={rows:[],pr:0,de:0};catMap[r.category].rows.push(r);if(r.cls==="Promoter")catMap[r.category].pr++;if(r.cls==="Detractor")catMap[r.category].de++;});
+  const cats=Object.entries(catMap).map(([c,v])=>({cat:c,n:v.rows.length,nps:Math.round(100*(v.pr-v.de)/v.rows.length)})).sort((a,b)=>b.nps-a.nps);
+
+  // Channel NPS
+  const chMap={};
+  d.forEach(r=>{if(!chMap[r.channel])chMap[r.channel]={rows:[],pr:0,de:0};chMap[r.channel].rows.push(r);if(r.cls==="Promoter")chMap[r.channel].pr++;if(r.cls==="Detractor")chMap[r.channel].de++;});
+  const chs=Object.entries(chMap).map(([c,v])=>({ch:c,n:v.rows.length,nps:Math.round(100*(v.pr-v.de)/v.rows.length)})).sort((a,b)=>b.nps-a.nps);
+
+  const main=document.getElementById('main');
+  main.innerHTML=`
+
+  <!-- KPI strip -->
+  <div class="kpi-strip">
+    <div class="kpi" style="--kpi-stripe:var(--accent)">
+      <div class="kpi-label">Net Promoter Score</div>
+      <div class="kpi-value" style="color:${npsColor(npsScore)}">${npsScore}</div>
+      <div class="kpi-sub"><span class="pill ${pillClass(npsScore)}">${npsLabel(npsScore)}</span></div>
+    </div>
+    <div class="kpi" style="--kpi-stripe:var(--green)">
+      <div class="kpi-label">Promoters</div>
+      <div class="kpi-value">${prPct}<span style="font-size:16px;color:var(--muted)">%</span></div>
+      <div class="kpi-sub">${d.filter(r=>r.cls==="Promoter").length.toLocaleString()} respondents</div>
+    </div>
+    <div class="kpi" style="--kpi-stripe:var(--accent)">
+      <div class="kpi-label">Detractors</div>
+      <div class="kpi-value" style="color:var(--accent)">${dePct}<span style="font-size:16px;color:var(--muted)">%</span></div>
+      <div class="kpi-sub">${d.filter(r=>r.cls==="Detractor").length.toLocaleString()} respondents</div>
+    </div>
+    <div class="kpi" style="--kpi-stripe:var(--blue)">
+      <div class="kpi-label">Resolution Rate</div>
+      <div class="kpi-value">${resPct}<span style="font-size:16px;color:var(--muted)">%</span></div>
+      <div class="kpi-sub">Detractor follow-ups closed</div>
+    </div>
+    <div class="kpi" style="--kpi-stripe:var(--amber)">
+      <div class="kpi-label">Avg Support Rating</div>
+      <div class="kpi-value">${avgSupport}<span style="font-size:16px;color:var(--muted)">/5</span></div>
+      <div class="kpi-sub">${n.toLocaleString()} total responses</div>
+    </div>
+  </div>
+
+  <!-- Row 1: Donut + Trend + Category -->
+  <div class="row-3">
+    <div class="card">
+      <div class="card-hd"><div class="card-title">Response Distribution</div><div class="card-badge">n = ${n.toLocaleString()}</div></div>
+      <div class="donut-wrap">
+        <canvas id="donutC" width="120" height="120"></canvas>
+        <div class="legend">
+          <div class="legend-row"><div class="legend-dot" style="background:#1d7a47"></div><div class="legend-label">Promoters (9–10)</div><div class="legend-count" style="margin-left:12px;font-weight:600">${prPct}%</div></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#b8960c"></div><div class="legend-label">Passives (7–8)</div><div class="legend-count" style="margin-left:12px;font-weight:600">${paPct}%</div></div>
+          <div class="legend-row"><div class="legend-dot" style="background:#c8102e"></div><div class="legend-label">Detractors (0–6)</div><div class="legend-count" style="margin-left:12px;font-weight:600">${dePct}%</div></div>
+        </div>
+      </div>
+      <div style="margin-top:16px">
+        <div class="bar-track" style="height:10px;border-radius:5px;overflow:hidden;display:flex;gap:2px">
+          <div style="width:${prPct}%;background:#1d7a47;border-radius:5px 0 0 5px"></div>
+          <div style="width:${paPct}%;background:#b8960c"></div>
+          <div style="width:${dePct}%;background:#c8102e;border-radius:0 5px 5px 0"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:5px;font-size:10px;color:var(--muted)">
+          <span>Promoters ${prPct}%</span><span>Passives ${paPct}%</span><span>Detractors ${dePct}%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><div class="card-title">NPS by Category</div><div class="card-badge">SQL Query 3</div></div>
+      <div class="bar-list">
+        ${cats.map(c=>`
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">${c.cat}</span><span class="bar-val" style="color:${npsColor(c.nps)}">${c.nps}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0,c.nps+30)/130*100}%;background:${npsColor(c.nps)}"></div></div>
+        </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><div class="card-title">NPS by Channel</div><div class="card-badge">SQL Query 4</div></div>
+      <div class="bar-list">
+        ${chs.map(c=>`
+        <div class="bar-row">
+          <div class="bar-meta"><span class="bar-name">${c.ch}</span><span class="bar-val" style="color:${npsColor(c.nps)}">${c.nps}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.max(0,c.nps+30)/130*100}%;background:${npsColor(c.nps)}"></div></div>
+        </div>`).join('')}
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 2: Monthly trend + Market heatmap -->
+  <div class="row-bot">
+    <div class="card">
+      <div class="card-hd"><div class="card-title">Monthly NPS Trend</div><div class="card-badge">Rolling avg · SQL Window Function</div></div>
+      <canvas id="trendC" height="130"></canvas>
+    </div>
+
+    <div class="card">
+      <div class="card-hd"><div class="card-title">Market NPS Heatmap</div><div class="card-badge">SQL Query 4</div></div>
+      <table class="htable">
+        <thead><tr><th>Market</th><th>Region</th><th>Responses</th><th>NPS</th><th>Status</th></tr></thead>
+        <tbody>
+        ${mkts.map(m=>`<tr>
+          <td style="font-weight:500">${m.market}</td>
+          <td style="color:var(--muted)">${m.region}</td>
+          <td class="num">${m.n.toLocaleString()}</td>
+          <td class="num" style="color:${npsColor(m.nps)};font-weight:700">${m.nps}</td>
+          <td><span class="pill ${pillClass(m.nps)}">${npsLabel(m.nps)}</span></td>
+        </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Row 3: Product ranking table -->
+  <div class="card">
+    <div class="card-hd"><div class="card-title">Product NPS Ranking — Portfolio View</div><div class="card-badge">SQL Query 3 · RANK() · PERCENT_RANK()</div></div>
+    <table class="htable">
+      <thead><tr><th>Rank</th><th>Product</th><th>Category</th><th style="text-align:right">Price</th><th style="text-align:right">Responses</th><th style="text-align:right">Promoters</th><th style="text-align:right">Detractors</th><th style="text-align:right">NPS</th><th>Avg Quality</th><th>Status</th></tr></thead>
+      <tbody>
+      ${prods.map((p,i)=>`<tr>
+        <td style="color:var(--muted);font-weight:600">${i+1}</td>
+        <td style="font-weight:500">${p.name}</td>
+        <td style="color:var(--muted)">${p.cat}</td>
+        <td class="num">£${p.price}</td>
+        <td class="num">${p.n}</td>
+        <td class="num" style="color:var(--green)">${p.pr}</td>
+        <td class="num" style="color:var(--accent)">${p.de}</td>
+        <td class="num" style="font-weight:700;color:${npsColor(p.nps)}">${p.nps}</td>
+        <td>
+          <div style="display:flex;align-items:center;gap:6px">
+            <div style="width:50px;background:var(--surface2);height:5px;border-radius:3px;overflow:hidden">
+              <div style="width:${(p.avgQ/5)*100}%;height:100%;background:var(--blue);border-radius:3px"></div>
+            </div>
+            <span style="font-size:11px;color:var(--muted)">${p.avgQ}</span>
+          </div>
+        </td>
+        <td><span class="pill ${pillClass(p.nps)}">${npsLabel(p.nps)}</span></td>
+      </tr>`).join('')}
+      </tbody>
+    </table>
+  </div>
+  `;
+
+  // Donut
+  const dc=document.getElementById('donutC');
+  if(dc){
+    const ctx=dc.getContext('2d');
+    const vals=[prPct,paPct,dePct], colors=['#1d7a47','#b8960c','#c8102e'];
+    let a=-Math.PI/2;
+    ctx.clearRect(0,0,120,120);
+    vals.forEach((v,i)=>{
+      const sw=2*Math.PI*v/100;
+      ctx.beginPath(); ctx.moveTo(60,60);
+      ctx.arc(60,60,56,a,a+sw); ctx.closePath();
+      ctx.fillStyle=colors[i]; ctx.fill(); a+=sw;
+    });
+    ctx.beginPath(); ctx.arc(60,60,36,0,2*Math.PI);
+    ctx.fillStyle='#fff'; ctx.fill();
+    ctx.fillStyle=npsColor(npsScore); ctx.font='bold 18px Syne'; ctx.textAlign='center';
+    ctx.fillText(npsScore,60,56);
+    ctx.fillStyle='#7a7870'; ctx.font='9px Instrument Sans';
+    ctx.fillText('NPS',60,68);
+  }
+
+  // Trend line
+  const tc=document.getElementById('trendC');
+  if(tc&&months.length>1){
+    tc.width=tc.parentElement.offsetWidth-36||500;
+    const ctx=tc.getContext('2d');
+    const W=tc.width, H=130, PAD=30;
+    const vals=months.map(m=>m.nps);
+    const minV=Math.min(...vals)-10, maxV=Math.max(...vals)+10;
+    const xScale=i=>(PAD+(W-2*PAD)*(i/(months.length-1)));
+    const yScale=v=>H-PAD-(v-minV)/(maxV-minV)*(H-2*PAD);
+
+    // Grid lines
+    ctx.strokeStyle='#e8e5df'; ctx.lineWidth=1;
+    [0,25,50].forEach(v=>{
+      const y=yScale(v);
+      if(y>=0&&y<=H){
+        ctx.beginPath(); ctx.moveTo(PAD,y); ctx.lineTo(W-PAD,y); ctx.stroke();
+        ctx.fillStyle='#7a7870'; ctx.font='9px Instrument Sans'; ctx.textAlign='right';
+        ctx.fillText(v,PAD-4,y+3);
+      }
+    });
+
+    // Zero line
+    ctx.strokeStyle='#d4d0c8'; ctx.lineWidth=1; ctx.setLineDash([4,3]);
+    const zy=yScale(0);
+    ctx.beginPath(); ctx.moveTo(PAD,zy); ctx.lineTo(W-PAD,zy); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Rolling 3m average
+    const rolling=vals.map((_,i)=>{
+      const slice=vals.slice(Math.max(0,i-2),i+1);
+      return slice.reduce((a,b)=>a+b,0)/slice.length;
+    });
+    ctx.strokeStyle='rgba(200,16,46,0.25)'; ctx.lineWidth=2; ctx.setLineDash([4,4]);
+    ctx.beginPath();
+    rolling.forEach((v,i)=>{i===0?ctx.moveTo(xScale(i),yScale(v)):ctx.lineTo(xScale(i),yScale(v));});
+    ctx.stroke(); ctx.setLineDash([]);
+
+    // Main line with gradient
+    const grad=ctx.createLinearGradient(0,0,W,0);
+    grad.addColorStop(0,'#1a4580'); grad.addColorStop(1,'#c8102e');
+    ctx.strokeStyle=grad; ctx.lineWidth=2.5;
+    ctx.beginPath();
+    vals.forEach((v,i)=>{i===0?ctx.moveTo(xScale(i),yScale(v)):ctx.lineTo(xScale(i),yScale(v));});
+    ctx.stroke();
+
+    // Points
+    vals.forEach((v,i)=>{
+      ctx.beginPath(); ctx.arc(xScale(i),yScale(v),3.5,0,2*Math.PI);
+      ctx.fillStyle=npsColor(v); ctx.fill();
+      ctx.strokeStyle='#fff'; ctx.lineWidth=1.5; ctx.stroke();
+    });
+
+    // X labels (every 3rd)
+    ctx.fillStyle='#7a7870'; ctx.font='9px Instrument Sans'; ctx.textAlign='center';
+    months.forEach((m,i)=>{if(i%3===0)ctx.fillText(m.month,xScale(i),H-5);});
+
+    // Legend
+    ctx.fillStyle='rgba(200,16,46,0.5)'; ctx.strokeStyle='rgba(200,16,46,0.25)'; ctx.lineWidth=2; ctx.setLineDash([4,4]);
+    ctx.beginPath(); ctx.moveTo(W-130,12); ctx.lineTo(W-110,12); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle='#7a7870'; ctx.font='10px Instrument Sans'; ctx.textAlign='left';
+    ctx.fillText('3M Rolling Avg',W-106,15);
+    ctx.strokeStyle=grad; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.moveTo(W-200,12); ctx.lineTo(W-180,12); ctx.stroke();
+    ctx.fillText('Monthly NPS',W-176,15);
+  }
+}
+
+render();
+</script>
+</body>
+</html>
