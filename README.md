@@ -30,12 +30,12 @@ A full end-to-end data analytics project analysing **12,000 customer feedback re
 
 ```
 dyson_project/
-├── 01_schema_and_data.sql      PostgreSQL schema — normalised OLTP design
-├── 02_generate_data.py         Synthetic data generator (12,000 records)
-├── 03_analytics_queries.sql    8 advanced SQL queries with comments
-├── 04_dashboard.html           Interactive Power BI-style dashboard
-├── dyson_nps_data.csv          Generated dataset
-└── README.md                   This file
+├── 01_schema_and_data.sql      
+├── 02_generate_data.py         
+├── 03_analytics_queries.sql    
+├── 04_dashboard.html           
+├── dyson_nps_data.csv          
+└── README.md                   
 ```
 
 
@@ -51,43 +51,6 @@ dyson_project/
 
 ---
 
-## Database Design Decisions
 
-**Why PostgreSQL over MySQL here?**
-- `GENERATED ALWAYS AS` computed columns for `respondent_class` (Promoter/Passive/Detractor)
-- `FILTER` aggregate clauses for clean pivot-style queries
-- `MATERIALIZED VIEW` with `CONCURRENTLY` refresh for Power BI performance
-- Native `gen_random_uuid()` for customer anonymisation
-- `generate_series()` for dimension table population
-
-**Schema normalisation:**
-- 3NF design separates markets, channels, products, customers, and surveys
-- Foreign key constraints ensure referential integrity
-- Composite indexes tuned for Power BI slice-and-dice patterns
-
----
-
-## Power BI Report Structure
-
-| Page | Visuals | DAX Measures |
-|------|---------|--------------|
-| Overview | NPS gauge, response donut, KPI cards | NPS Score, Promoter %, Rolling 3M NPS |
-| Product Deep Dive | Ranked bar chart, scatter (price vs NPS) | Product NPS, Quartile rank |
-| Market Heatmap | Filled map, matrix table | Market NPS, Resolution Rate |
-| Trend Analysis | Line chart with rolling avg, YoY comparison | MoM Change, YoY Delta |
-| Detractor Drilldown | Root cause matrix, priority heatmap | Priority Score, Pain Point |
-
----
-
-## Resume Bullet Points (copy-paste ready)
-
-> **Dyson CX Analytics** | SQL · PostgreSQL · Power BI · Python
-> - Designed a normalised PostgreSQL schema capturing 12,000 NPS survey records across 12 products, 8 markets, and 6 channels
-> - Wrote 8 advanced SQL queries using window functions (RANK, PERCENT_RANK, LAG, rolling AVG), CTEs, and conditional aggregates to surface actionable product and market insights
-> - Built a materialised view pre-aggregating 15 dimensions for sub-second Power BI DirectQuery performance
-> - Identified value-for-money as the primary detractor pain point, estimating £2.1M revenue at risk using the Bain referral model
-> - Delivered an interactive dashboard with dynamic filtering across time, market, channel, and customer segment
-
----
-
-*Project by Neha Jha· add github handle*
+*Project by Neha Jha
+https://github.com/nehajha2804/dyson-cx-analytics-.git*
