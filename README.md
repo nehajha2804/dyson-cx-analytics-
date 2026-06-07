@@ -12,7 +12,7 @@ A full end-to-end data analytics project analysing **12,000 customer feedback re
 
 ---
 
-## Business Questions Answered
+Business Questions Answered
 
 | # | Question | SQL Technique |
 |---|----------|--------------|
